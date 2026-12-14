@@ -406,13 +406,18 @@
     function returnToDiscord() {
       const url = appData && appData.channelUrl;
       if (!url) return;
-      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-      const targetUrl = isMobile
-        ? url.replace(/^https?:\/\/(ptb\.|canary\.)?discord\.com/, 'discord://-')
-        : url;
-      setTimeout(() => {
-        window.location.href = targetUrl;
-      }, 500);
+
+      // 1. ブラウザにブロックされても確実に1タップで戻れるボタンを表示
+      const st = document.getElementById('statusMsg');
+      st.innerHTML = `
+        <div style="margin-bottom:8px;">✅ 反映完了！</div>
+        <a href="${url}" style="display:inline-block; background:#5865F2; color:#fff; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:bold;">
+          Discordへ戻る
+        </a>
+      `;
+
+      // 2. Android/iOSの標準リンクで自動遷移を試行（setTimeoutを外してブロックを回避）
+      window.location.href = url;
     }
 
     // 音声入力機能（GitHub Pages上ではマイク権限が正常に動作します）
