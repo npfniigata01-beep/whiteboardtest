@@ -157,7 +157,7 @@
       <div id="statusButtons" class="btn-grid"></div>
 
       <label for="retDate">帰社予定 日付・時刻（30分刻み）</label>
-      <input type="date" id="retDate" onchange="renderTimeButtons()">
+      <input type="date" id="retDate" onchange="handleDateChange()">
       <div id="timeGrid" class="time-grid"></div>
 
       <input type="text" id="returnTimeInput" placeholder="例：15:00、直帰、有給休暇、12/15 10:00" style="margin-top:8px;">
@@ -272,6 +272,25 @@
       loadSlot(initialSlot);
     }
 
+    function handleDateChange() {
+      renderTimeButtons();
+      const input = document.getElementById('returnTimeInput');
+      const val = input.value.trim();
+      if (!val) return;
+
+      // すでに先頭に付いている日付（例: 12/15 ）を一旦取り除く
+      const body = val.replace(/^\d{1,2}\/\d{1,2}\s+/, '');
+      const today = getTodayStr();
+      const selDate = document.getElementById('retDate').value;
+
+      if (selDate && selDate !== today) {
+        const parts = selDate.split('-');
+        input.value = `${Number(parts[1])}/${Number(parts[2])} ${body}`;
+      } else {
+        input.value = body;
+      }
+    }
+    
     function renderTimeButtons() {
       const grid = document.getElementById('timeGrid');
       grid.innerHTML = '';
