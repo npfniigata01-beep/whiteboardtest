@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>行き先ホワイトボード 入力</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f9;
+      margin: 0;
+      padding: 12px;
+      color: #222;
+    }
+    .card {
+      max-width: 540px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    h2 { margin: 0 0 12px; font-size: 18px; color: #1a365d; }
+    label { display: block; font-size: 13px; font-weight: bold; margin: 14px 0 6px; color: #444; }
+    select, input[type="text"], input[type="date"], textarea {
+      width: 100%;
+      padding: 10px;
+      font-size: 16px;
+      border: 1px solid #cbd5e0;
+      border-radius: 8px;
+      background: #fff;
+    }
+    .btn-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .time-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .chip {
+      padding: 8px 12px;
+      font-size: 14px;
+      border: 1px solid #a0aec0;
+      border-radius: 20px;
+      background: #edf2f7;
+      color: #2d3748;
+      cursor: pointer;
+      user-select: none;
+      text-align: center;
+    }
+    .chip.active {
+      background: #2b6cb0;
+      color: #fff;
+      border-color: #2b6cb0;
+      font-weight: bold;
+    }
+    .chip:disabled {
+      background: #e2e8f0;
+      color: #a0aec0;
+      border-color: #cbd5e0;
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+    .input-with-mic {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+    .mic-btn {
+      flex-shrink: 0;
+      width: 48px;
+      border: 1px solid #cbd5e0;
+      border-radius: 8px;
+      background: #f7fafc;
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .mic-btn.recording {
+      background: #e53e3e;
+      color: #fff;
+      border-color: #c53030;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .btn-save {
+      background: #2b6cb0;
+      color: #fff;
+      border: none;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn-clear {
+      background: #fff;
+      color: #c53030;
+      border: 2px solid #c53030;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .status {
+      margin-top: 12px;
+      font-size: 14px;
+      text-align: center;
+      min-height: 20px;
+      font-weight: bold;
+    }
+    .updated-info {
+      font-size: 12px;
+      color: #718096;
+      text-align: right;
+      margin-top: 4px;
+    }
+    #loadingOverlay {
+      text-align: center;
+      padding: 40px 0;
+      color: #4a5568;
+      font-weight: bold;
+    }
+    #mainForm { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>📋 行き先ホワイトボード入力</h2>
+
+    <div id="loadingOverlay">データを読み込み中...</div>
+
+    <div id="mainForm">
+      <label for="memberSelect">担当者（枠）</label>
+      <select id="memberSelect" onchange="loadSlot(this.value)"></select>
+      <div id="updatedInfo" class="updated-info"></div>
+
+      <label>よく使うエリア（複数選択可）</label>
+      <div id="areaButtons" class="btn-grid"></div>
+
+      <label for="detailInput">行き先・内容（自由記述）</label>
+      <div class="input-with-mic">
+        <input type="text" id="detailInput" placeholder="例：〇〇商事、打合せ など">
+        <button type="button" class="mic-btn" onclick="startVoice('detailInput', this)" title="音声入力">🎤</button>
+      </div>
+
+      <label>帰社予定（クイック選択）</label>
+      <div id="statusButtons" class="btn-grid"></div>
+
+      <label for="retDate">帰社予定 日付・時刻（30分刻み）</label>
+      <input type="date" id="retDate" onchange="renderTimeButtons()">
+      <div id="timeGrid" class="time-grid"></div>
+
+      <input type="text" id="returnTimeInput" placeholder="例：15:00、直帰、有給休暇、12/15 10:00" style="margin-top:8px;">
+
+      <label for="noteInput">備考</label>
+      <div class="input-with-mic">
+        <textarea id="noteInput" rows="2" placeholder="連絡事項があれば入力"></textarea>
+        <button type="button" class="mic-btn" onclick="startVoice('noteInput', this)" title="音声入力">🎤</button>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn-save" id="saveBtn" onclick="handleSave()">💾 更新してボードに反映</button>
+        <button type="button" class="btn-clear" id="clearBtn" onclick="handleClear()">🗑️ この予定を消去（社内へ戻す）</button>
+      </div>
+      <div id="statusMsg" class="status"></div>
+    </div>
+  </div>
+
+  <script>
+    // https://script.google.com/macros/s/AKfycbzoPkeZpK264WxT28c1NrjQiq-a_UOr03ee2jEhh5mgEUSB8AkOyEjVT5h-LZCMt9YgOQ/exec
+    const GAS_API_URL = 'https://script.google.com/macros/s/ここにGASのURL/exec';
+
+    let appData = null;
+    let selectedAreas = new Set();
+
+    // URLパラメータ ?s=番号 を取得
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialSlot = Number(urlParams.get('s')) || 1;
+
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // GASから初期データを取得して画面を構築
+    async function init() {
+      try {
+        const res = await fetch(GAS_API_URL);
+        if (!res.ok) throw new Error('データ取得に失敗しました');
+        appData = await res.json();
+
+        buildUI();
+        document.getElementById('loadingOverlay').style.display = 'none';
+        document.getElementById('mainForm').style.display = 'block';
+      } catch (err) {
+        document.getElementById('loadingOverlay').textContent = '読み込みエラー: ' + err.message;
+      }
+    }
+
+    function buildUI() {
+      const sel = document.getElementById('memberSelect');
+      sel.innerHTML = '';
+      appData.members.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.slot;
+        opt.textContent = `${String(m.slot).padStart(2, '0')}. ${m.name || '（空き枠）'}`;
+        sel.appendChild(opt);
+      });
+
+      const areaDiv = document.getElementById('areaButtons');
+      areaDiv.innerHTML = '';
+      appData.areaButtons.forEach(label => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.textContent = label;
+        btn.onclick = () => {
+          if (selectedAreas.has(label)) {
+            selectedAreas.delete(label);
+            btn.classList.remove('active');
+          } else {
+            selectedAreas.add(label);
+            btn.classList.add('active');
+          }
+        };
+        areaDiv.appendChild(btn);
+      });
+
+      const statusDiv = document.getElementById('statusButtons');
+      statusDiv.innerHTML = '';
+      const statusList = appData.timeButtons.filter(t => !/^\d{1,2}:\d{2}/.test(t) && !t.includes('GMT'));
+      if (!statusList.includes('有給休暇')) statusList.push('有給休暇');
+      statusList.forEach(label => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.textContent = label;
+        btn.onclick = () => {
+          const today = getTodayStr();
+          const selDate = document.getElementById('retDate').value;
+          if (selDate && selDate !== today) {
+            const parts = selDate.split('-');
+            document.getElementById('returnTimeInput').value = `${Number(parts[1])}/${Number(parts[2])} ${label}`;
+          } else {
+            document.getElementById('returnTimeInput').value = label;
+          }
+          clearActiveTimeButtons();
+        };
+        statusDiv.appendChild(btn);
+      });
+
+      const dateInput = document.getElementById('retDate');
+      const today = getTodayStr();
+      dateInput.value = today;
+      dateInput.min = today;
+
+      renderTimeButtons();
+      sel.value = initialSlot;
+      loadSlot(initialSlot);
+    }
+
+    function renderTimeButtons() {
+      const grid = document.getElementById('timeGrid');
+      grid.innerHTML = '';
+
+      const today = getTodayStr();
+      const selDate = document.getElementById('retDate').value || today;
+      const isToday = (selDate === today);
+
+      const now = new Date();
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+      for (let h = 9; h <= 18; h++) {
+        for (let m of [0, 30]) {
+          if (h === 18 && m === 30) continue;
+          const label = `${h}:${String(m).padStart(2, '0')}`;
+          const btnMinutes = h * 60 + m;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chip';
+          btn.textContent = label;
+
+          if (isToday && btnMinutes <= nowMinutes) {
+            btn.disabled = true;
+          } else {
+            btn.onclick = () => {
+              clearActiveTimeButtons();
+              btn.classList.add('active');
+              if (isToday) {
+                document.getElementById('returnTimeInput').value = label;
+              } else {
+                const parts = selDate.split('-');
+                document.getElementById('returnTimeInput').value = `${Number(parts[1])}/${Number(parts[2])} ${label}`;
+              }
+            };
+          }
+          grid.appendChild(btn);
+        }
+      }
+    }
+
+    function clearActiveTimeButtons() {
+      document.querySelectorAll('#timeGrid .chip').forEach(b => b.classList.remove('active'));
+    }
+
+    function loadSlot(slotNo) {
+      const m = appData.members.find(x => x.slot === Number(slotNo));
+      if (!m) return;
+
+      selectedAreas.clear();
+      const savedAreas = m.area ? m.area.split('・') : [];
+      document.querySelectorAll('#areaButtons .chip').forEach(btn => {
+        if (savedAreas.includes(btn.textContent)) {
+          selectedAreas.add(btn.textContent);
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+
+      document.getElementById('detailInput').value = m.detail || '';
+      document.getElementById('returnTimeInput').value = m.returnTime || '';
+      document.getElementById('retDate').value = getTodayStr();
+      renderTimeButtons();
+      document.getElementById('noteInput').value = m.note || '';
+      document.getElementById('updatedInfo').textContent = m.updatedAt ? `最終更新: ${m.updatedAt}` : '未入力（社内）';
+      document.getElementById('statusMsg').textContent = '';
+    }
+
+    function setBusy(busy, msg) {
+      document.getElementById('saveBtn').disabled = busy;
+      document.getElementById('clearBtn').disabled = busy;
+      const st = document.getElementById('statusMsg');
+      st.style.color = '#2b6cb0';
+      st.textContent = msg || '';
+    }
+
+    // GASへPOST送信（CORSプリフライト回避のため text/plain で送信）
+    async function postToGas(bodyObj) {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyObj)
+      });
+      return await res.json();
+    }
+
+    async function handleSave() {
+      const slot = Number(document.getElementById('memberSelect').value);
+      const payload = {
+        slot: slot,
+        area: Array.from(selectedAreas).join('・'),
+        detail: document.getElementById('detailInput').value.trim(),
+        returnTime: document.getElementById('returnTimeInput').value.trim(),
+        note: document.getElementById('noteInput').value.trim()
+      };
+      setBusy(true, 'Discordボードを更新中...');
+      try {
+        const res = await postToGas({ action: 'save', payload: payload });
+        if (!res.ok) throw new Error(res.error || '更新に失敗しました');
+        appData = res.data;
+        setBusy(false, '✅ 更新しました！Discordへ戻ります...');
+        document.getElementById('updatedInfo').textContent = `最終更新: ${res.updatedAt}`;
+        returnToDiscord();
+      } catch (err) {
+        setBusy(false, '');
+        const st = document.getElementById('statusMsg');
+        st.style.color = '#c53030';
+        st.textContent = 'エラー: ' + err.message;
+      }
+    }
+
+    async function handleClear() {
+      if (!confirm('この予定を消去して「社内」に戻しますか？')) return;
+      const slot = Number(document.getElementById('memberSelect').value);
+      setBusy(true, '予定を消去中...');
+      try {
+        const res = await postToGas({ action: 'clear', slot: slot });
+        if (!res.ok) throw new Error(res.error || '消去に失敗しました');
+        appData = res.data;
+        loadSlot(slot);
+        setBusy(false, '🗑️ 予定を消去しました！Discordへ戻ります...');
+        returnToDiscord();
+      } catch (err) {
+        setBusy(false, '');
+        const st = document.getElementById('statusMsg');
+        st.style.color = '#c53030';
+        st.textContent = 'エラー: ' + err.message;
+      }
+    }
+
+    function returnToDiscord() {
+      const url = appData && appData.channelUrl;
+      if (!url) return;
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      const targetUrl = isMobile
+        ? url.replace(/^https?:\/\/(ptb\.|canary\.)?discord\.com/, 'discord://-')
+        : url;
+      setTimeout(() => {
+        window.location.href = targetUrl;
+      }, 500);
+    }
+
+    // 音声入力機能（GitHub Pages上ではマイク権限が正常に動作します）
+    function startVoice(targetId, btn) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('このブラウザは音声入力に対応していません。キーボードのマイクボタンをご利用ください。');
+        return;
+      }
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'ja-JP';
+      recognition.interimResults = false;
+      btn.classList.add('recording');
+
+      recognition.onresult = (event) => {
+        const text = event.results[0][0].transcript;
+        const el = document.getElementById(targetId);
+        el.value = el.value ? (el.value + ' ' + text) : text;
+      };
+      recognition.onerror = (event) => {
+        if (event.error === 'not-allowed') {
+          alert('マイクの使用が許可されていません。ブラウザの設定でマイクを許可してください。');
+        }
+      };
+      recognition.onend = () => {
+        btn.classList.remove('recording');
+      };
+      recognition.start();
+    }
+
+    init();
+  </script>
+</body>
+</html>
