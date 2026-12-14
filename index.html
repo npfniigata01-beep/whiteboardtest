@@ -153,15 +153,16 @@
         <button type="button" class="mic-btn" onclick="startVoice('detailInput', this)" title="音声入力">🎤</button>
       </div>
 
+      <label for="retDate">帰社予定 日付（当日以外の場合に変更）</label>
+      <input type="date" id="retDate" onchange="handleDateChange()">
+
       <label>帰社予定（クイック選択）</label>
       <div id="statusButtons" class="btn-grid"></div>
 
-      <label for="retDate">帰社予定 日付・時刻（30分刻み）</label>
-      <input type="date" id="retDate" onchange="handleDateChange()">
+      <label>帰社時刻（30分刻み）</label>
       <div id="timeGrid" class="time-grid"></div>
 
       <input type="text" id="returnTimeInput" placeholder="例：15:00、直帰、有給休暇、12/15 10:00" style="margin-top:8px;">
-
       <label for="noteInput">備考</label>
       <div class="input-with-mic">
         <textarea id="noteInput" rows="2" placeholder="連絡事項があれば入力"></textarea>
